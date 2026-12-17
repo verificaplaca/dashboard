@@ -12,7 +12,7 @@ function segment(start: number, end: number, layer: number) {
 
 export function FunnelChart({ data }: { data: FunnelValues }) {
   const id = useId().replace(/:/g, '');
-  const sequence = useFunnelSequence(data.start,data.end);
+  const sequence = useFunnelSequence(data.start,data.end,data.syncedAt);
   const [open, setOpen] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -49,6 +49,7 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
             <span>{label}</span><span className="flow-funnel-icon" aria-hidden="true">{open === index ? '−' : '?'}</span>
           </button>
           <strong className="flow-funnel-value">{number(value)}
+            {index >= 3 && <small>pessoas</small>}
             {visitors !== undefined && <small>{number(visitors)} visitantes</small>}
           </strong>
           {value != null && <svg viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
@@ -67,10 +68,21 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
         </li>;
       })}
     </ol>
+    <p className="flow-funnel-caption">Quem fez upsell já está em <b>Comprou</b>. Os percentuais usam visitantes únicos no percurso do GA4.</p>
+    <section className="funnel-payments" aria-label="Transações do painel">
+      {data.primaryOrders != null ? <div className="funnel-equation">
+        <span>Compras principais<strong>{number(data.primaryOrders)}</strong></span>
+        <b>+</b>
+        <span>Pagamentos de upsell<strong>{number(data.upsells)}</strong></span>
+        <b>=</b>
+        <span>Transações<strong>{number(data.orders)}</strong></span>
+      </div> : <p role="status">Transações do painel <b>{number(data.orders)}</b> · Divisão entre compras e adicionais indisponível.</p>}
+      <p className="flow-funnel-caption">O painel conta todos os pagamentos, incluindo compras repetidas e vendas fora do percurso acima.</p>
+    </section>
     {sequence.pending && <p className="flow-funnel-caption" role="status">Calculando o percurso no GA4. Um novo período pode levar até alguns minutos. O resultado aparece automaticamente.</p>}
     {!sequence.pending && !sequence.counts && <p className="flow-funnel-caption" role="status">Percurso indisponível neste período. <button type="button" onClick={sequence.retry}>Tentar novamente</button></p>}
-    <p className="flow-funnel-caption">O CTR compara cliques e impressões do Google Ads. No site, a base de 100% são os visitantes de todos os canais. O GA4 conta cada pessoa uma vez por etapa, em ordem, mesmo que ela volte em outra sessão.</p>
-    {sequence.synced_at && <p className="flow-funnel-caption">GA4 atualizado em {new Date(sequence.synced_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · Horário de Brasília</p>}
+    <p className="flow-funnel-caption">O CTR compara cliques e impressões do Google Ads. A taxa acumulada parte dos visitantes de todos os canais.</p>
+    {sequence.synced_at && <p className="flow-funnel-caption">Percurso do GA4 atualizado em {new Date(sequence.synced_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · Brasília. Os dados de hoje são parciais.</p>}
     <details className="flow-funnel-detail">
       <summary>Conferir volumes brutos e fontes</summary>
       <div className="flow-funnel-rates">
@@ -78,11 +90,9 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
         <div><span>Eventos de busca</span><strong>{number(data.searches)}</strong></div>
         <div><span>Visualizações da parcial</span><strong>{number(data.partials)}</strong></div>
         <div><span>Checkouts do site</span><strong>{number(data.checkouts)}</strong></div>
-        <div><span>Pedidos pagos</span><strong>{number(data.orders)}</strong></div>
-        <div><span>Pedidos com adicional</span><strong>{number(data.upsells)}</strong></div>
         <div><span>Conversões atribuídas pelo Ads</span><strong>{number(data.conversions)}</strong></div>
       </div>
-      <p className="flow-funnel-caption">As buscas e visualizações podem se repetir. A parcial indica a abertura da página. A compra e o adicional são eventos de compra distintos no GA4. Os pedidos do sistema incluem todos os caminhos, inclusive vendas sem sequência completa no GA4.</p>
+      <p className="flow-funnel-caption">As buscas e visualizações podem se repetir. A parcial indica a abertura da página. O GA4 pode reconhecer etapas em sessões diferentes. Os pagamentos vêm da mesma fonte e do mesmo período do indicador Transações.</p>
     </details>
   </div>;
 }

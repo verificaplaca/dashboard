@@ -17,6 +17,11 @@ export function conversionFunnel(days: Day[], campaigns: Campaign[], analytics =
   const sum = (values: (number | null | undefined)[]) =>
     values.length && values.every((v): v is number => v != null && Number.isFinite(v) && v >= 0)
       ? values.reduce((a, b) => a + b, 0) : null;
+  // Same paid rows as the Transações card. Upsells are a subset, not additional revenue rows.
+  const orders = sum(days.map(day => day.conv));
+  const upsells = sum(days.map(day => day.pedidosUpsell));
+  const consistent = orders != null && upsells != null && days.every(day =>
+    Number.isSafeInteger(day.conv) && Number.isSafeInteger(day.pedidosUpsell) && day.pedidosUpsell <= day.conv);
   return {
     start: days[0]?.dateStr ?? null,
     end: days.at(-1)?.dateStr ?? null,
@@ -28,8 +33,8 @@ export function conversionFunnel(days: Day[], campaigns: Campaign[], analytics =
     partials: sum(selected.map(row => row?.partials)),
     syncedAt: selected.at(-1)?.synced_at ?? null,
     checkouts: sum(days.map(day => day.funnelCheckouts)),
-    orders: sum(days.map(day => day.conv)),
-    upsells: sum(days.map(day => day.pedidosUpsell)),
+    orders, upsells,
+    primaryOrders: consistent ? orders - upsells : null,
   };
 }
 
@@ -80,11 +85,11 @@ export function funnelStages(data: FunnelValues, counts: number[] | null) {
     },
     {
       ...purchase, color: '#a4afe7',
-      help: 'Quantos visitantes concluíram a compra principal depois de iniciar o pagamento. Cada comprador conta uma vez, mesmo que tenha feito mais de um pedido.',
+      help: 'O GA4 conta uma vez quem passou por todas as etapas e comprou. As transações incluem também compras repetidas e quem foi direto ao pagamento.',
     },
     {
       ...upsell, color: '#b1a0df',
-      help: 'Quantos compradores também pagaram por um serviço adicional depois da compra principal. O adicional pode ter sido comprado em outro pedido no período.',
+      help: 'Estas pessoas já estão em Comprou. O GA4 identificou uma compra adicional depois da principal. Cada pessoa pode fazer vários pagamentos extras.',
     },
   ];
 }

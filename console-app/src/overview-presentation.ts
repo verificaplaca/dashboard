@@ -2,7 +2,7 @@ import { netMarginPercent } from './domain/overview-series';
 import { dailyTargetStatus, goalProgress, resultStatus, targetStatus } from './domain/metric-presentation';
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const copy: Record<string, string> = { r: 'Total no período', ct: 'Ads + bureau', p: 'Receita menos COGS', npo: 'Resultado do painel', eb: 'Lucro líquido / receita', ro: 'Receita / (Ads + bureau)', cpv: 'Custo total / pedidos', ca: 'Ads / pedidos', ga: 'Investimento no período', gb: 'Custo no período', m: 'Lucro bruto / receita', cv: 'Pedidos / checkouts', up: 'Pedidos com adicional / pedidos', tr: 'Pedidos pagos', tk: 'Receita / pedidos' };
+const copy: Record<string, string> = { r: 'Total no período', ct: 'Ads + bureau', p: 'Receita menos COGS', npo: 'Resultado do painel', eb: 'Lucro líquido / receita', ro: 'Receita / (Ads + bureau)', cpv: 'Custo total / pedidos', ca: 'Ads / pedidos', ga: 'Investimento no período', gb: 'Custo no período', m: 'Lucro bruto / receita', cv: 'Pedidos / checkouts', up: 'Pedidos com adicional / pedidos', tr: 'Pagamentos de compras principais e adicionais, incluindo compras repetidas.', tk: 'Receita / pedidos' };
 const setText = (el: Element | null, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
 
 /** Reuses original elements/IDs and Chart instances; never writes to sources or changes the engine. */
@@ -52,6 +52,10 @@ export function createOverviewPresentation(root: ShadowRoot, read: () => any, su
     const snapshot = read(), t = snapshot.totals, targets = snapshot.targets;
     for (const [id, context] of Object.entries(copy)) {
       const card = root.getElementById('kc_' + id); if (!card) continue;
+      if (id === 'tr') {
+        card.setAttribute('data-original-tip', context + ' No funil, cada pessoa conta uma vez por etapa.');
+        setText(root.getElementById('ksub_tr'), 'Inclui adicionais');
+      }
       if (id === 'm') setText(card.querySelector('.kpi-label'), 'Margem bruta');
       if (id === 'eb') {
         const margin = netMarginPercent(t.rev, t.netPftOpt);
@@ -120,7 +124,7 @@ export function createOverviewPresentation(root: ShadowRoot, read: () => any, su
       const detail = card.querySelector('.metric-detail')!;
       const meta = id === 'ca' ? 'Teto ' + brl(targets.cpa) : id === 'up' ? 'Meta ' + targets.upsell + '%' : ['r', 'p', 'npo'].includes(id) ? 'Meta ' + brl(target) : id === 'ct' ? 'Orçamento ' + brl(targets.budget) : '';
       const projection = ['r', 'ct', 'p', 'npo'].includes(id) && snapshot.months === 1 && originalSub.startsWith('Proj.:') ? originalSub : '';
-      setText(detail, projection || meta); detail.setAttribute('title', full); detail.setAttribute('aria-label', full);
+      setText(detail, id === 'tr' ? 'Inclui adicionais' : projection || meta); detail.setAttribute('title', full); detail.setAttribute('aria-label', full);
       // Uniform miniature bars use the same original observations, without fabricated trends.
       const canvas = root.getElementById('ks_' + id) as HTMLCanvasElement | null;
       if (canvas && canvas.getAttribute('aria-label') !== 'Histórico de ' + card.querySelector('.kpi-label')!.textContent) canvas.setAttribute('aria-label', 'Histórico de ' + card.querySelector('.kpi-label')!.textContent);

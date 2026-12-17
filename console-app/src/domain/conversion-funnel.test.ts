@@ -84,3 +84,19 @@ test('oito etapas explicadas, sem taxas em impressões e sem confundir sessões 
   assert.equal(funnelStages(data,null)[2].value,120);
   assert.equal(funnelStages(data,null)[3].previous,null);
 });
+
+test('transações fecham com o indicador sem somar compradores do GA4 ou duplicar adicionais',()=>{
+  const data=conversionFunnel([{...day,conv:8469,pedidosUpsell:2093},
+    {...day,dateStr:'2026-12-17',conv:244,pedidosUpsell:68}],[]);
+  assert.equal(data.orders,8713);
+  assert.equal(data.upsells,2161);
+  assert.equal(data.primaryOrders,6552);
+  assert.equal(data.orders,data.primaryOrders! + data.upsells!);
+  const stages=funnelStages(data,[145235,117434,113118,7237,6043,1630]);
+  assert.equal(stages[6].value,6043);
+  assert.equal(stages[7].previous,rate(1630,6043));
+  assert.equal(funnelStages(data,null)[6].value,null);
+  assert.equal(conversionFunnel([{...day,conv:0,pedidosUpsell:0}],[]).primaryOrders,0);
+  assert.equal(conversionFunnel([{...day,conv:0},day],[]).primaryOrders,null);
+  assert.equal(conversionFunnel([],[]).primaryOrders,null);
+});

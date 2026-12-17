@@ -3,7 +3,7 @@ import { getAuthClient } from '../../api';
 import type { Sequence } from '../../domain/conversion-funnel';
 
 // The parent keys this component by the exact period. Never sum distinct users across dates.
-export function useFunnelSequence(start: string | null, end: string | null) {
+export function useFunnelSequence(start: string | null, end: string | null, dailySync: string | null) {
   const [sequence, setSequence] = useState<Sequence>({counts:null,synced_at:null,pending:true});
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -26,6 +26,6 @@ export function useFunnelSequence(start: string | null, end: string | null) {
     }
     void read(0);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [start,end,retry]);
+  }, [start,end,dailySync,retry]);
   return { ...sequence, retry: () => { setSequence(prev=>({...prev,pending:true})); setRetry(n => n+1); } };
 }
