@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { conversionFunnel, rate, withFunnelFields } from './conversion-funnel';
+import { conversionFunnel, funnelStages, rate, withFunnelFields } from './conversion-funnel';
 
 const day = { dateStr: '2026-12-16', conv: 618, pedidosUpsell: 165, funnelCheckouts: 712 };
 const campaigns = [[19111,3420,202.10],[20578,3523,179.47],[8978,1628,100.99],[10342,1677,109.97]]
@@ -65,4 +65,22 @@ test('taxa acumulada usa visitantes e a passagem usa somente o degrau anterior',
   assert.equal(userSteps([6,5,4,0,0,0])[4].previous,null);
   assert.equal(userSteps([6,5,4,0,0,0])[4].cumulative,0);
   for(const bad of [null,[2,3,1,1,0,0],[1,0]]) assert.ok(userSteps(bad).every(step=>step.value===null));
+});
+
+test('oito etapas explicadas, sem taxas em impressões e sem confundir sessões com visitantes', () => {
+  const data = {...conversionFunnel([day], campaigns), visits:120};
+  const stages = funnelStages(data,[100,80,75,15,10,2]);
+  assert.deepEqual(stages.map(s=>s.label), ['Impressões Google Ads','Cliques Google Ads','Sessões no site',
+    'Pesquisou placa','Viu consulta base','Iniciou checkout','Comprou','Fez Upsell']);
+  assert.ok(stages.every(s => s.help.length > 0));
+  assert.equal(stages[0].previous,undefined);
+  assert.equal(stages[0].cumulative,undefined);
+  assert.equal(stages[1].previous,rate(data.clicks,data.impressions));
+  assert.equal(stages[2].value,120);
+  assert.equal(stages[2].visitors,100);
+  assert.equal(stages[3].previous,80);
+  assert.equal(stages[6].cumulative,10);
+  assert.equal(stages[7].previous,20);
+  assert.equal(funnelStages(data,null)[2].value,120);
+  assert.equal(funnelStages(data,null)[3].previous,null);
 });

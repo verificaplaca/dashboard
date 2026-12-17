@@ -320,7 +320,7 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
 .flow-funnel-host{container-type:inline-size}
 .flow-funnel-stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px}
 .flow-funnel-stage{position:relative;height:240px;min-width:0;border-radius:12px;outline-offset:3px;transition:opacity .25s ease;isolation:isolate}
-.flow-funnel-stages:has(li:is(:hover,:focus-visible)) li:not(:hover,:focus-visible){opacity:.62}
+@media(hover:hover){.flow-funnel-stages:has(li:hover) li:not(:hover){opacity:.78}}
 .flow-funnel-stage:focus-visible{outline:2px solid var(--text-primary)}
 .flow-funnel-stage svg{position:absolute;inset:74px 0 auto;width:100%;height:122px;overflow:visible;animation:funnel-reveal .65s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--stage-delay);transform-origin:left center}
 .flow-funnel-stage path{transform-box:fill-box;transform-origin:center;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
@@ -375,4 +375,29 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
 @container(max-width:320px){
  .flow-funnel-key{font-size:10px}
  .flow-funnel-key,.flow-funnel-stage{padding-left:4px;gap:1px}
+}
+
+.flow-funnel-stage[data-open="true"]{z-index:2;opacity:1!important}
+.flow-funnel-stage .flow-funnel-label{display:flex;justify-content:center;align-items:center;gap:5px;border:0;padding:0 3px;background:transparent;font-family:inherit;line-height:1.2;cursor:pointer;border-radius:6px}
+.flow-funnel-label:focus-visible{outline:2px solid var(--text-primary);outline-offset:1px}
+.flow-funnel-icon{display:grid;place-items:center;flex:0 0 17px;height:17px;border:1px solid currentColor;border-radius:50%;font-size:11px;font-weight:600}
+.flow-funnel-label:is(:hover,[aria-expanded=true]){color:var(--text-primary)}
+.flow-funnel-label[aria-expanded=true] .flow-funnel-icon{background:var(--text-primary);color:var(--surface)}
+.flow-funnel-help{font-size:13px;color:var(--text-primary);background:var(--surface);border:1px solid var(--border);padding:14px 16px;line-height:1.5;margin:0;text-align:left;border-radius:12px}
+.flow-funnel-help[hidden]{display:none}
+.flow-funnel-value small{display:block;font-size:11px;letter-spacing:0;font-weight:400;color:var(--text-secondary);line-height:1.25}
+@container(min-width:921px){
+ .flow-funnel-stage .flow-funnel-label{height:40px;text-wrap:balance}
+ .flow-funnel-stage .flow-funnel-value{top:44px}
+ .flow-funnel-stage svg{top:88px;height:100px}
+ .flow-funnel-help{position:absolute;top:88px;left:50%;transform:translateX(-50%);width:260px;box-sizing:border-box;z-index:1;box-shadow:0 6px 24px #0002}
+ .flow-funnel-stage:first-child .flow-funnel-help{left:0;transform:none}
+ .flow-funnel-stage:last-child .flow-funnel-help{left:auto;right:0;transform:none}
+}
+@container(max-width:920px){
+ .flow-funnel-stage .flow-funnel-label{min-height:44px;justify-content:flex-start;padding:0;gap:3px}
+ .flow-funnel-icon{flex-basis:14px;height:14px;font-size:10px}
+ .flow-funnel-total{grid-column:4}
+ .flow-funnel-help{grid-column:1/-1;margin:2px 0 8px;padding:10px 12px;background:color-mix(in srgb,var(--stage-color) 12%,var(--surface))}
+ .flow-funnel-value small{font-size:10px;margin-top:3px}
 }

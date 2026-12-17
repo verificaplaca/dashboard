@@ -43,9 +43,48 @@ export interface Sequence { counts: number[] | null; synced_at: string | null; p
 export function userSteps(counts: number[] | null) {
   const valid = counts?.length === 6 && counts.every((n,i) =>
     Number.isSafeInteger(n) && n >= 0 && (!i || n <= counts[i-1]));
-  return ['Visitantes', 'Buscaram placa', 'Viram a parcial', 'Iniciaram checkout', 'Compraram', 'Com adicional'].map((label,i) => {
+  return ['Visitantes', 'Pesquisou placa', 'Viu consulta base', 'Iniciou checkout', 'Comprou', 'Fez Upsell'].map((label,i) => {
     const value = valid ? counts[i] : null;
     return {label, value, cumulative: rate(value,valid ? counts[0] : null),
       previous: rate(value,valid && i ? counts[i-1] : null)};
   });
+}
+
+
+export function funnelStages(data: FunnelValues, counts: number[] | null) {
+  const [visitors, search, partial, checkout, purchase, upsell] = userSteps(counts);
+  return [
+    {
+      label: 'Impressões Google Ads', value: data.impressions, color: '#6595e4',
+      help: 'Quantas vezes nossos anúncios apareceram no Google Ads. Se a mesma pessoa viu o anúncio três vezes, contamos três impressões.',
+    },
+    {
+      label: 'Cliques Google Ads', value: data.clicks, color: '#65b4da', previous: rate(data.clicks, data.impressions),
+      help: 'Quantas vezes alguém clicou nos anúncios. O CTR mostra a porcentagem de impressões que geraram um clique.',
+    },
+    {
+      label: 'Sessões no site', value: data.visits, color: '#65c4cb', visitors: visitors.value, cumulative: visitors.cumulative,
+      help: 'Cada visita ao site conta como uma sessão, seja pelo Google Ads ou por outro caminho. Uma pessoa pode visitar várias vezes. Para calcular as taxas seguintes, contamos cada visitante uma vez.',
+    },
+    {
+      ...search, color: '#59c9ad',
+      help: 'Quantos visitantes enviaram uma placa para pesquisa. Mesmo que alguém pesquise várias placas, conta uma vez nesta etapa.',
+    },
+    {
+      ...partial, color: '#8ccf89',
+      help: 'Quantos visitantes abriram a página com a prévia da consulta depois da pesquisa. Medimos a abertura da página, mesmo que o resultado não tenha terminado de carregar.',
+    },
+    {
+      ...checkout, color: '#a4d956',
+      help: 'Quantos visitantes começaram o processo de pagamento depois de abrir a consulta base. A compra ainda pode ser abandonada.',
+    },
+    {
+      ...purchase, color: '#a4afe7',
+      help: 'Quantos visitantes concluíram a compra principal depois de iniciar o pagamento. Cada comprador conta uma vez, mesmo que tenha feito mais de um pedido.',
+    },
+    {
+      ...upsell, color: '#b1a0df',
+      help: 'Quantos compradores também pagaram por um serviço adicional depois da compra principal. O adicional pode ter sido comprado em outro pedido no período.',
+    },
+  ];
 }

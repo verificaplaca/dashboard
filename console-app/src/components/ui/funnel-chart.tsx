@@ -1,6 +1,6 @@
-import { useId, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useFunnelSequence } from './use-funnel-sequence';
-import { rate, userSteps, type FunnelValues } from '../../domain/conversion-funnel';
+import { funnelStages, type FunnelValues } from '../../domain/conversion-funnel';
 
 const number = (value: number | null) => value == null ? '—' : value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const percent = (value: number | null) => value == null ? '—' : `${number(value)}%`;
@@ -13,27 +13,44 @@ function segment(start: number, end: number, layer: number) {
 export function FunnelChart({ data }: { data: FunnelValues }) {
   const id = useId().replace(/:/g, '');
   const sequence = useFunnelSequence(data.start,data.end);
-  const users = userSteps(sequence.counts);
-  const ctr = rate(data.clicks,data.impressions);
-  const colors = ['#65c4cb','#59c9ad','#8ccf89','#a4d956','#a4afe7','#b1a0df'];
-  const stages = [
-    {label:'Impressões', value:data.impressions, color:'#6595e4', previous:null, cumulative:null},
-    {label:'Cliques', value:data.clicks, color:'#65b4da', previous:ctr, cumulative:null},
-    ...users.map((step,i)=>({...step,color:colors[i]})),
-  ];
+  const [open, setOpen] = useState<number | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (open === null) return;
+    function dismiss(event: Event) {
+      const path = event.composedPath();
+      if (list.current && path.includes(list.current) &&
+          path.some(el => el instanceof Element && el.matches('.flow-funnel-label,.flow-funnel-help'))) return;
+      setOpen(null);
+    }
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss, true);
+    };
+  }, [open]);
+  const stages = funnelStages(data, sequence.counts);
   if (!data.start || !data.end) return <p>Sem dados de conversão no período selecionado.</p>;
   const max = Math.max(1, ...stages.map(stage => stage.value ?? 0));
   // Square-root scaling keeps the smallest steps visible across multiple orders of magnitude.
   const size = (value: number) => Math.sqrt(value / max);
   return <div className="flow-funnel">
     <div className="flow-funnel-key"><span>Etapa</span><span>Volume</span><span>Anterior</span><span>Acumulada</span></div>
-    <ol className="flow-funnel-stages" aria-label="Etapas do funil de conversão">
-      {stages.map(({label,value,color,previous,cumulative},index) => {
+    <ol ref={list} className="flow-funnel-stages" aria-label="Etapas do funil de conversão">
+      {stages.map(({label,value,color,previous,cumulative,visitors,help},index) => {
         const next = stages[index+1];
-        return <li className="flow-funnel-stage" key={label} tabIndex={0}
+        return <li className="flow-funnel-stage" key={label} data-open={open === index}
           style={{ '--stage-delay': `${index * 55}ms`, '--stage-color': color } as CSSProperties}>
-          <span className="flow-funnel-label">{label}</span>
-          <strong className="flow-funnel-value">{number(value)}</strong>
+          <button type="button" className="flow-funnel-label" aria-expanded={open === index}
+            aria-controls={`${id}-help-${index}`}
+            onClick={() => setOpen(current => current === index ? null : index)}
+            onKeyDown={event => { if (event.key === 'Escape') setOpen(null); }}>
+            <span>{label}</span><span className="flow-funnel-icon" aria-hidden="true">{open === index ? '−' : '?'}</span>
+          </button>
+          <strong className="flow-funnel-value">{number(value)}
+            {visitors !== undefined && <small>{number(visitors)} visitantes</small>}
+          </strong>
           {value != null && <svg viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
             <defs><linearGradient id={`${id}-${index}`} x1="0" x2="1" y1="0" y2="0">
               <stop offset="0%" stopColor={color}/><stop offset="100%" stopColor={next?.color ?? color}/>
@@ -44,14 +61,15 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
                 style={{ '--ring-scale': 1 + ring * .06 } as CSSProperties}/>
             )}
           </svg>}
-          <span className="flow-funnel-percent" aria-label={index===1?'CTR': 'Da etapa anterior'}><small>{index===1?'CTR':'Da anterior'}</small><b>{percent(previous)}</b></span>
-          <span className="flow-funnel-total" aria-label="Dos visitantes"><small>Acumulada</small><b>{percent(cumulative)}</b></span>
+          {previous !== undefined && <span className="flow-funnel-percent" aria-label={index===1?'CTR': 'Da etapa anterior'}><small>{index===1?'CTR':'Da anterior'}</small><b>{percent(previous)}</b></span>}
+          {cumulative !== undefined && <span className="flow-funnel-total" aria-label="Dos visitantes"><small>Acumulada</small><b>{percent(cumulative)}</b></span>}
+          <p id={`${id}-help-${index}`} className="flow-funnel-help" hidden={open !== index}>{help}</p>
         </li>;
       })}
     </ol>
     {sequence.pending && <p className="flow-funnel-caption" role="status">Calculando o percurso no GA4. Um novo período pode levar até alguns minutos. O resultado aparece automaticamente.</p>}
     {!sequence.pending && !sequence.counts && <p className="flow-funnel-caption" role="status">Percurso indisponível neste período. <button type="button" onClick={sequence.retry}>Tentar novamente</button></p>}
-    <p className="flow-funnel-caption">O CTR compara cliques e impressões do Google Ads. A sequência do GA4 começa nos visitantes de todos os canais e pode incluir mais de uma sessão. Quem pula uma etapa sai dessa sequência.</p>
+    <p className="flow-funnel-caption">O CTR compara cliques e impressões do Google Ads. No site, a base de 100% são os visitantes de todos os canais. O GA4 conta cada pessoa uma vez por etapa, em ordem, mesmo que ela volte em outra sessão.</p>
     {sequence.synced_at && <p className="flow-funnel-caption">GA4 atualizado em {new Date(sequence.synced_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · Horário de Brasília</p>}
     <details className="flow-funnel-detail">
       <summary>Conferir volumes brutos e fontes</summary>
