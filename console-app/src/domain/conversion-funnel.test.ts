@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { conversionFunnel, rate, withFunnelFields } from './conversion-funnel';
+
+const day = { dateStr: '2026-12-16', conv: 618, pedidosUpsell: 165, funnelCheckouts: 712 };
+const campaigns = [[19111,3420,202.10],[20578,3523,179.47],[8978,1628,100.99],[10342,1677,109.97]]
+  .map(([impressions, clicks, conversions]) => ({dateStr: day.dateStr, impressions, clicks, conversions}));
+
+test('soma as campanhas da seleção sem arredondar créditos nem duplicar vendas', () => {
+  const result = conversionFunnel([day], [...campaigns, {...campaigns[0], dateStr:'2026-12-15'}]);
+  assert.equal(result.impressions,59009);
+  assert.equal(result.clicks,10248);
+  assert.equal(result.conversions?.toFixed(2),'592.53');
+  assert.equal(result.orders,618);
+  assert.equal(rate(result.orders,result.checkouts)?.toFixed(2),'86.80');
+  assert.equal(rate(result.upsells,result.orders)?.toFixed(2),'26.70');
+});
+
+test('ausência, zero e cobertura parcial não geram taxas artificiais', () => {
+  const result = conversionFunnel([day, {...day, dateStr:'2026-12-15', funnelCheckouts:undefined}], []);
+  assert.equal(result.checkouts,null);
+  assert.equal(result.clicks,null);
+  assert.equal(rate(result.orders,result.checkouts),null);
+  assert.equal(rate(0,10),0);
+  assert.equal(rate(10,0),null);
+  assert.equal(rate(null,10),null);
+  assert.equal(conversionFunnel([day],[...campaigns,{...campaigns[0],clicks:null}]).clicks,null);
+  assert.ok(Object.values(conversionFunnel([],campaigns)).every(v=>v===null));
+});
+
+test('a projeção nativa inclui cliques e distingue dias sem checkout em ambos os caminhos', () => {
+  const source = JSON.parse(readFileSync(new URL('../../public/overview/model.json',import.meta.url),'utf8')).calculationScript;
+  const extended = withFunnelFields(source);
+  assert.match(extended,/conversions,clicks,impressions/);
+  assert.match(extended,/clicks: r.clicks/);
+  assert.equal(extended.match(/funnelCheckouts: chkMap/g)?.length,2);
+});
+
+test('agrega sessões, buscas e parciais somente nas datas selecionadas, sem preencher lacunas', () => {
+  const date = day.dateStr;
+  const row = {date, sessions:100, searches:70, partials:60, synced_at:'2026-12-17T12:00:00Z'};
+  const analytics = new Map([[date,row],['2026-12-15',{...row,date:'2026-12-15',searches:null}]]);
+  const result = conversionFunnel([day],campaigns,analytics);
+  assert.equal(result.visits,100);
+  assert.equal(result.searches,70);
+  assert.equal(result.partials,60);
+  const multi = conversionFunnel([{...day,dateStr:'2026-12-15'},day],campaigns,analytics);
+  assert.equal(multi.visits,200);
+  assert.equal(multi.searches,null);
+  assert.equal(multi.partials,120);
+  assert.equal(multi.orders,1236);
+  assert.equal(conversionFunnel([{...day,dateStr:'2026-12-10'}],[],analytics).visits,null);
+});

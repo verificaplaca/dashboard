@@ -15,7 +15,7 @@ export function createOverviewSections(root: ShadowRoot, read: () => any, summar
     'Monitoramento': ['Monitoramento operacional', 'Saldo da conta de mídia e custos de bureau. Cada bloco informa sua janela de leitura.'],
     'Estornos': ['Estornos', 'Valores informativos: cancelamentos já tratados na receita não são descontados novamente.'],
     'Saúde': ['Eficiência e metas', 'Uma leitura do custo de aquisição, margem, adicionais e ritmo do orçamento.'],
-    'Funil': ['Funil de conversão', 'Do checkout ao pedido com adicional. Quantidades e taxas da seleção atual.'],
+    'Funil': ['Funil de conversão', 'Da impressão ao pedido com adicional. As taxas comparam cada etapa com a anterior.'],
     'Performance Diária': ['Performance diária', 'Resultado e eficiência ao longo do período. Metas e médias mantêm suas referências.'],
     'Performance por Dia': ['O ritmo da semana', 'Médias por dia com dados, de segunda a domingo. O destaque considera o resultado após imposto.'],
   };
@@ -185,9 +185,7 @@ export function createOverviewSections(root: ShadowRoot, read: () => any, summar
     const signature = JSON.stringify(funnelValues);
     if (signature !== funnelSignature) {
       funnelSignature = signature;
-      const labels = ['Checkouts', 'Pedidos', 'Upsells'];
-      const colors = ['#78c9d3', '#a4d956', '#b1a0df', '#78c9d3'];
-      funnelRoot.render(createElement(FunnelChart, { data: labels.map((label, i) => ({ label, value: Math.max(0, Math.round(funnelValues[i] || 0)), color: colors[i], endColor: colors[i + 1] })) }));
+      funnelRoot.render(createElement(FunnelChart, { data: funnelValues }));
     }
     const badge = root.getElementById('adsBalanceBadge')?.textContent?.trim() || '';
     const critical = /crítico|critico|esgotado/i.test(badge);

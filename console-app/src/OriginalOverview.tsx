@@ -1,3 +1,5 @@
+import { getAuthClient } from './api';
+import { conversionFunnel, withFunnelFields, type AnalyticsDay } from './domain/conversion-funnel';
 import { dailyTargetStatus } from './domain/metric-presentation';
 import { overviewReadState, overviewUnavailableMessage } from './domain/overview-publication';
 import { balancedChartScales } from './domain/chart-scales';
@@ -88,6 +90,21 @@ function mountOverview(Chart: typeof import('chart.js').Chart, ChartDataLabels: 
   } };
   const scopedTimeout = (callback: () => void, delay = 0) => { const timer = window.setTimeout(() => { timeouts.delete(timer); if (active) callback(); }, delay); timeouts.add(timer); return timer; };
   const scopedFrame = (callback: FrameRequestCallback) => { const frame = requestAnimationFrame(time => { frames.delete(frame); if (active) callback(time); }); frames.add(frame); return frame; };
+  const analytics = new Map<string, AnalyticsDay>();
+  async function loadAnalytics() {
+    analytics.clear();
+    if (summary || view !== 'overview') return;
+    try {
+      const client = await getAuthClient();
+      const { data, error } = await client.from('ga4_funnel_daily')
+        .select('date,sessions,searches,partials,synced_at').order('date', { ascending: false })
+        .abortSignal(AbortSignal.any([abort.signal, AbortSignal.timeout(8000)]));
+      if (error) throw error;
+      for (const row of data ?? []) analytics.set(row.date, row);
+    } catch {
+      if (active) console.warn('GA4 indisponível. Os demais indicadores continuam disponíveis.');
+    }
+  }
   let initialization: Promise<void> | undefined;
   // The original script initializes itself and also exposes keyboard/button
   // refreshes. All entry points share the same run, including its retry delays.
@@ -96,7 +113,7 @@ function mountOverview(Chart: typeof import('chart.js').Chart, ChartDataLabels: 
     if (initialization) return initialization;
     host.setAttribute('aria-busy', 'true');
     reportLoading(true);
-    initialization = Promise.resolve().then(run).finally(() => {
+    initialization = Promise.all([Promise.resolve().then(run), loadAnalytics()]).then(() => {}).finally(() => {
       initialization = undefined;
       schedule();
     });
@@ -187,8 +204,8 @@ function mountOverview(Chart: typeof import('chart.js').Chart, ChartDataLabels: 
   new Function('window', 'document', 'Chart', 'location', 'matchMedia', presentationScript)(scopedWindow, scopedDocument, ScopedChart, { search: summary ? '?mode=summary' : '' }, () => presentationMotion);
   const functions = [...model.calculationScript.matchAll(/^(?:async )?function (\w+)\(/gm)].map(match => match[1]);
   const quietConsole = Object.fromEntries(['log', 'warn', 'error', 'info'].map(level => [level, (...args: unknown[]) => { if (active) (console as any)[level](...args); }]));
-  const engineScript = `const originalInit = initDashboard; initDashboard = () => initialize(originalInit);\n${model.calculationScript}`;
-  api = new Function('window', 'document', 'fetch', 'Chart', 'ChartDataLabels', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'console', 'initialize', `${engineScript}\nreturn {${functions.join(',')},charts,sparkRefs,readChartSnapshot:()=>({current:filtered,allDays:ALL_DAYS}),readDay:(i)=>{const d=filtered[i];if(!d)return null;return {date:d.dateStr,revenue:d.revenue,tax:d.revenue*(1-netFactor(d.dateStr)),ads:(d.costTotal||0)-(d.costBureau||0),bureau:d.costBureau||0,result:d.netProfit||0,example:!usingRealData}},readHomeSnapshot:()=>({real:usingRealData,totals:totals(),targets:activeTargets(),days:filtered.map(d=>({date:d.dateStr,revenue:d.revenue}))}),readPresentation:()=>({targetDays:filtered.map(d=>({date:d.dateStr,targets:targetFor(d.dateStr)})),funnel:[filtered.reduce((s,d)=>s+(d.checkouts||0),0),filtered.reduce((s,d)=>s+(d.conv||0),0),filtered.reduce((s,d)=>s+(d.pedidosUpsell!=null?d.pedidosUpsell:Math.round((d.conv||0)*((d.upsellRate||0)/100))),0)],totals:totals(),previous:prevTotals(),dayCount:filtered.length,upsellOrders:usingRealData?filtered.reduce((s,d)=>s+(d.pedidosUpsell||0),0):null,targets:activeTargets(),real:usingRealData,months:new Set(filtered.map(d=>d.dateStr.slice(0,7))).size,month:filtered.at(-1)?.dateStr.slice(0,7)})};`)(scopedWindow, scopedDocument, scopedFetch, ScopedChart, ChartDataLabels, scopedTimeout, clearTimeout, scopedFrame, cancelAnimationFrame, quietConsole, initialize);
+  const engineScript = `const originalInit = initDashboard; initDashboard = () => initialize(originalInit);\n${withFunnelFields(model.calculationScript)}`;
+  api = new Function('window', 'document', 'fetch', 'Chart', 'ChartDataLabels', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'console', 'initialize', 'conversionFunnel', `${engineScript}\nreturn {${functions.join(',')},charts,sparkRefs,readChartSnapshot:()=>({current:filtered,allDays:ALL_DAYS}),readDay:(i)=>{const d=filtered[i];if(!d)return null;return {date:d.dateStr,revenue:d.revenue,tax:d.revenue*(1-netFactor(d.dateStr)),ads:(d.costTotal||0)-(d.costBureau||0),bureau:d.costBureau||0,result:d.netProfit||0,example:!usingRealData}},readHomeSnapshot:()=>({real:usingRealData,totals:totals(),targets:activeTargets(),days:filtered.map(d=>({date:d.dateStr,revenue:d.revenue}))}),readPresentation:()=>({targetDays:filtered.map(d=>({date:d.dateStr,targets:targetFor(d.dateStr)})),funnel:conversionFunnel(filtered,CAMPAIGN_DAILY_DATA),totals:totals(),previous:prevTotals(),dayCount:filtered.length,upsellOrders:usingRealData?filtered.reduce((s,d)=>s+(d.pedidosUpsell||0),0):null,targets:activeTargets(),real:usingRealData,months:new Set(filtered.map(d=>d.dateStr.slice(0,7))).size,month:filtered.at(-1)?.dateStr.slice(0,7)})};`)(scopedWindow, scopedDocument, scopedFetch, ScopedChart, ChartDataLabels, scopedTimeout, clearTimeout, scopedFrame, cancelAnimationFrame, quietConsole, initialize, (days: Parameters<typeof conversionFunnel>[0], campaigns: Parameters<typeof conversionFunnel>[1]) => conversionFunnel(days, campaigns, analytics));
   // The frozen renderer assumes a nonempty date range. Keep exact custom
   // selections (including empty ones) without changing its financial formulas.
   const applyCustomDate = api.applyCustomDate;
