@@ -402,7 +402,7 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
  .flow-funnel-value small{font-size:10px;margin-top:3px}
 }
 
-.flow-funnel-value .flow-funnel-transactions{margin-top:4px;font-weight:550;color:var(--text-primary);overflow-wrap:anywhere}
+.flow-funnel-value .flow-funnel-volume{margin-top:4px;font-weight:550;color:var(--text-primary);overflow-wrap:anywhere}
 @container(max-width:920px){
  .flow-funnel-key,.flow-funnel-stage{grid-template-columns:minmax(0,1fr) 25% 19% 22%}
 }

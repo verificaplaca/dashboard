@@ -78,7 +78,7 @@ interface FunnelStage {
   help: string;
   previous?: number | null;
   cumulative?: number | null;
-  visitors?: number | null;
+  sessions?: number | null;
   transactions?: number | null;
 }
 
@@ -95,8 +95,8 @@ export function funnelStages(data: FunnelValues, counts: number[] | null, paymen
       help: 'Quantas vezes alguém clicou nos anúncios. O CTR mostra a porcentagem de impressões que geraram um clique.',
     },
     {
-      label: 'Sessões no site', value: data.visits, color: '#65c4cb', visitors: visitors.value, cumulative: visitors.cumulative,
-      help: 'Cada visita ao site conta como uma sessão, seja pelo Google Ads ou por outro caminho. Uma pessoa pode visitar várias vezes. Para calcular as taxas seguintes, contamos cada visitante uma vez.',
+      label: 'Visitou o site', value: visitors.value, color: '#65c4cb', sessions: data.visits, cumulative: visitors.cumulative,
+      help: 'O GA4 conta uma vez cada visitante ativo que iniciou uma sessão no período, de qualquer canal. Se a mesma pessoa iniciou três sessões, conta como um visitante e três sessões. Os visitantes são a base da conversão acumulada.',
     },
     {
       ...search, color: '#59c9ad',

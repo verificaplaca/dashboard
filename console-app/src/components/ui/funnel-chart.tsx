@@ -41,7 +41,7 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
   return <div className="flow-funnel">
     <div className="flow-funnel-key"><span>Etapa</span><span>Volume</span><span>Anterior</span><span>Acumulada</span></div>
     <ol ref={list} className="flow-funnel-stages" aria-label="Etapas do funil de conversão">
-      {stages.map(({label,value,color,previous,cumulative,visitors,transactions,help},index) => {
+      {stages.map(({label,value,color,previous,cumulative,sessions,transactions,help},index) => {
         const next = stages[index+1];
         return <li className="flow-funnel-stage" key={label} data-open={open === index}
           style={{ '--stage-delay': `${index * 55}ms`, '--stage-color': color } as CSSProperties}>
@@ -54,9 +54,12 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
           <strong className="flow-funnel-value">{number(value)}
             {transactions !== undefined ? <>
               <small>{value === 1 ? 'cliente único' : 'clientes únicos'}</small>
-              <small className="flow-funnel-transactions">{number(transactions)} {transactions === 1 ? 'transação' : 'transações'}</small>
+              <small className="flow-funnel-volume">{number(transactions)} {transactions === 1 ? 'transação' : 'transações'}</small>
             </> : index >= 3 && <small>pessoas</small>}
-            {visitors !== undefined && <small>{number(visitors)} visitantes</small>}
+            {sessions !== undefined && <>
+              <small>{value === 1 ? 'visitante único' : 'visitantes únicos'}</small>
+              <small className="flow-funnel-volume">{number(sessions)} {sessions === 1 ? 'sessão' : 'sessões'}</small>
+            </>}
           </strong>
           {value != null && <svg viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
             <defs><linearGradient id={`${id}-${index}`} x1="0" x2="1" y1="0" y2="0">

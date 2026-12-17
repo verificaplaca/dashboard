@@ -70,18 +70,20 @@ test('taxa acumulada usa visitantes e a passagem usa somente o degrau anterior',
 test('oito etapas explicadas, sem taxas em impressões e sem confundir sessões com visitantes', () => {
   const data = {...conversionFunnel([day], campaigns), visits:120};
   const stages = funnelStages(data,[100,80,75,15,10,2]);
-  assert.deepEqual(stages.map(s=>s.label), ['Impressões Google Ads','Cliques Google Ads','Sessões no site',
+  assert.deepEqual(stages.map(s=>s.label), ['Impressões Google Ads','Cliques Google Ads','Visitou o site',
     'Pesquisou placa','Viu consulta base','Iniciou checkout','Comprou','Fez Upsell']);
   assert.ok(stages.every(s => s.help.length > 0));
   assert.equal(stages[0].previous,undefined);
   assert.equal(stages[0].cumulative,undefined);
   assert.equal(stages[1].previous,rate(data.clicks,data.impressions));
-  assert.equal(stages[2].value,120);
-  assert.equal(stages[2].visitors,100);
+  assert.equal(stages[2].value,100);
+  assert.equal(stages[2].sessions,120);
   assert.equal(stages[3].previous,80);
   assert.equal(stages[6].cumulative,10);
   assert.equal(stages[7].previous,20);
-  assert.equal(funnelStages(data,null)[2].value,120);
+  assert.equal(funnelStages(data,null)[2].value,null);
+  assert.equal(funnelStages(data,null)[2].sessions,120);
+  assert.equal(funnelStages({...data,visits:null},[100,80,75,15,10,2])[2].value,100);
   assert.equal(funnelStages(data,null)[3].previous,null);
 });
 
