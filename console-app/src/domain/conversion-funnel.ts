@@ -56,7 +56,34 @@ export function userSteps(counts: number[] | null) {
 }
 
 
-export function funnelStages(data: FunnelValues, counts: number[] | null) {
+export interface Payments {
+  main: number;
+  addons: number;
+  main_buyers: number;
+  addon_buyers: number;
+  missing: number;
+}
+
+export function validPayments(value: Payments | null): value is Payments {
+  return !!value && [value.main,value.addons,value.main_buyers,value.addon_buyers,value.missing]
+    .every(n => Number.isSafeInteger(n) && n >= 0)
+    && value.main_buyers <= value.main && value.addon_buyers <= value.addons
+    && value.main_buyers + value.addon_buyers + value.missing <= value.main + value.addons;
+}
+
+interface FunnelStage {
+  label: string;
+  value: number | null;
+  color: string;
+  help: string;
+  previous?: number | null;
+  cumulative?: number | null;
+  visitors?: number | null;
+  transactions?: number | null;
+}
+
+// Rates stay on the same ordered GA4 cohort, independently of payment coverage.
+export function funnelStages(data: FunnelValues, counts: number[] | null, payments: Payments | null = null): FunnelStage[] {
   const [visitors, search, partial, checkout, purchase, upsell] = userSteps(counts);
   return [
     {
@@ -84,12 +111,14 @@ export function funnelStages(data: FunnelValues, counts: number[] | null) {
       help: 'Quantos visitantes começaram o processo de pagamento depois de abrir a consulta base. A compra ainda pode ser abandonada.',
     },
     {
-      ...purchase, color: '#a4afe7',
-      help: 'O GA4 conta uma vez quem passou por todas as etapas e comprou. As transações incluem também compras repetidas e quem foi direto ao pagamento.',
+      ...purchase, color: '#a4afe7', value: payments?.main_buyers ?? null,
+      transactions: payments?.main ?? data.primaryOrders,
+      help: 'Cada cliente do Pagar.me que pagou uma compra principal conta uma vez no período. Se comprou três vezes, são três transações. As taxas usam os visitantes que concluíram a compra após o checkout no GA4.',
     },
     {
-      ...upsell, color: '#b1a0df',
-      help: 'Estas pessoas já estão em Comprou. O GA4 identificou uma compra adicional depois da principal. Cada pessoa pode fazer vários pagamentos extras.',
+      ...upsell, color: '#b1a0df', value: payments?.addon_buyers ?? null,
+      transactions: payments?.addons ?? (data.primaryOrders == null ? null : data.upsells),
+      help: 'Cada cliente do Pagar.me que pagou por um adicional conta uma vez, mesmo se a compra principal foi antes do período. Cada pagamento adicional é uma transação. As taxas do GA4 consideram quem fez o percurso até o adicional.',
     },
   ];
 }

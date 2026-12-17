@@ -389,8 +389,8 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
 @container(min-width:921px){
  .flow-funnel-stage .flow-funnel-label{height:40px;text-wrap:balance}
  .flow-funnel-stage .flow-funnel-value{top:44px}
- .flow-funnel-stage svg{top:88px;height:100px}
- .flow-funnel-help{position:absolute;top:88px;left:50%;transform:translateX(-50%);width:260px;box-sizing:border-box;z-index:1;box-shadow:0 6px 24px #0002}
+ .flow-funnel-stage svg{top:105px;height:85px}
+ .flow-funnel-help{position:absolute;top:105px;left:50%;transform:translateX(-50%);width:260px;box-sizing:border-box;z-index:1;box-shadow:0 6px 24px #0002}
  .flow-funnel-stage:first-child .flow-funnel-help{left:0;transform:none}
  .flow-funnel-stage:last-child .flow-funnel-help{left:auto;right:0;transform:none}
 }
@@ -402,15 +402,7 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
  .flow-funnel-value small{font-size:10px;margin-top:3px}
 }
 
-.funnel-payments{background:color-mix(in srgb,#65c4cb 10%,var(--surface));margin:18px 0;padding:16px 20px;border-radius:16px;text-align:center}
-.funnel-equation{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:10px;color:var(--text-secondary);font-size:12px}
-.funnel-equation strong{display:block;color:var(--text-primary);font-size:21px;font-weight:550;letter-spacing:-.4px;font-variant-numeric:tabular-nums;margin-top:4px}
-.funnel-equation b{font-size:18px;font-weight:400}
-.funnel-equation span:last-child strong{font-weight:700}
-@container(max-width:600px){
- .funnel-payments{padding:12px}
- .funnel-equation{grid-template-columns:12px 1fr;gap:8px;font-size:11px}
- .funnel-equation span{grid-column:2;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:6px}
- .funnel-equation span:last-child{font-weight:600;color:var(--text-primary)}
- .funnel-equation strong{font-size:16px;margin:0}
+.flow-funnel-value .flow-funnel-transactions{margin-top:4px;font-weight:550;color:var(--text-primary);overflow-wrap:anywhere}
+@container(max-width:920px){
+ .flow-funnel-key,.flow-funnel-stage{grid-template-columns:minmax(0,1fr) 25% 19% 22%}
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { conversionFunnel, funnelStages, rate, withFunnelFields } from './conversion-funnel';
+import { conversionFunnel, funnelStages, rate, validPayments, withFunnelFields } from './conversion-funnel';
 
 const day = { dateStr: '2026-12-16', conv: 618, pedidosUpsell: 165, funnelCheckouts: 712 };
 const campaigns = [[19111,3420,202.10],[20578,3523,179.47],[8978,1628,100.99],[10342,1677,109.97]]
@@ -92,11 +92,26 @@ test('transações fecham com o indicador sem somar compradores do GA4 ou duplic
   assert.equal(data.upsells,2161);
   assert.equal(data.primaryOrders,6552);
   assert.equal(data.orders,data.primaryOrders! + data.upsells!);
-  const stages=funnelStages(data,[145235,117434,113118,7237,6043,1630]);
-  assert.equal(stages[6].value,6043);
+  const payments={main:6552,addons:2161,main_buyers:6416,addon_buyers:1820,missing:0};
+  const stages=funnelStages(data,[145235,117434,113118,7237,6043,1630],payments);
+  assert.equal(stages[6].value,6416);
+  assert.equal(stages[7].value,1820);
+  assert.equal(stages[6].transactions! + stages[7].transactions!,data.orders);
+  assert.equal(stages[6].previous,rate(6043,7237));
+  assert.equal(funnelStages(data,null,payments)[7].value,1820);
+  assert.equal(funnelStages(data,[100,80,75,15,10,2])[6].value,null);
+  assert.equal(funnelStages(data,null)[7].transactions,2161);
   assert.equal(stages[7].previous,rate(1630,6043));
   assert.equal(funnelStages(data,null)[6].value,null);
   assert.equal(conversionFunnel([{...day,conv:0,pedidosUpsell:0}],[]).primaryOrders,0);
   assert.equal(conversionFunnel([{...day,conv:0},day],[]).primaryOrders,null);
   assert.equal(conversionFunnel([],[]).primaryOrders,null);
+});
+
+test('valida contagens do Pagar.me sem exigir compra principal no período do adicional',()=>{
+  const onlyExtra={main:0,addons:2,main_buyers:0,addon_buyers:1,missing:0};
+  assert.ok(validPayments(onlyExtra));
+  assert.ok(!validPayments({...onlyExtra,addon_buyers:3}));
+  assert.ok(!validPayments({...onlyExtra,missing:2}));
+  assert.ok(!validPayments(null));
 });

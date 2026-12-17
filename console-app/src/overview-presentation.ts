@@ -53,7 +53,7 @@ export function createOverviewPresentation(root: ShadowRoot, read: () => any, su
     for (const [id, context] of Object.entries(copy)) {
       const card = root.getElementById('kc_' + id); if (!card) continue;
       if (id === 'tr') {
-        card.setAttribute('data-original-tip', context + ' No funil, cada pessoa conta uma vez por etapa.');
+        card.setAttribute('data-original-tip', context + ' No funil, cada cliente do Pagar.me conta uma vez por etapa e cada pagamento conta como uma transação.');
         setText(root.getElementById('ksub_tr'), 'Inclui adicionais');
       }
       if (id === 'm') setText(card.querySelector('.kpi-label'), 'Margem bruta');

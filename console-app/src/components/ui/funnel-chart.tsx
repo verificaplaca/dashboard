@@ -1,3 +1,4 @@
+import { useFunnelPayments } from './use-funnel-payments';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useFunnelSequence } from './use-funnel-sequence';
 import { funnelStages, type FunnelValues } from '../../domain/conversion-funnel';
@@ -30,7 +31,9 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
       document.removeEventListener('focusin', dismiss, true);
     };
   }, [open]);
-  const stages = funnelStages(data, sequence.counts);
+  const {payments,failed,retry} = useFunnelPayments(data);
+  const stages = funnelStages(data, sequence.counts, payments);
+  const mismatch = payments && (payments.main !== data.primaryOrders || payments.addons !== data.upsells);
   if (!data.start || !data.end) return <p>Sem dados de conversão no período selecionado.</p>;
   const max = Math.max(1, ...stages.map(stage => stage.value ?? 0));
   // Square-root scaling keeps the smallest steps visible across multiple orders of magnitude.
@@ -38,7 +41,7 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
   return <div className="flow-funnel">
     <div className="flow-funnel-key"><span>Etapa</span><span>Volume</span><span>Anterior</span><span>Acumulada</span></div>
     <ol ref={list} className="flow-funnel-stages" aria-label="Etapas do funil de conversão">
-      {stages.map(({label,value,color,previous,cumulative,visitors,help},index) => {
+      {stages.map(({label,value,color,previous,cumulative,visitors,transactions,help},index) => {
         const next = stages[index+1];
         return <li className="flow-funnel-stage" key={label} data-open={open === index}
           style={{ '--stage-delay': `${index * 55}ms`, '--stage-color': color } as CSSProperties}>
@@ -49,7 +52,10 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
             <span>{label}</span><span className="flow-funnel-icon" aria-hidden="true">{open === index ? '−' : '?'}</span>
           </button>
           <strong className="flow-funnel-value">{number(value)}
-            {index >= 3 && <small>pessoas</small>}
+            {transactions !== undefined ? <>
+              <small>{value === 1 ? 'cliente único' : 'clientes únicos'}</small>
+              <small className="flow-funnel-transactions">{number(transactions)} {transactions === 1 ? 'transação' : 'transações'}</small>
+            </> : index >= 3 && <small>pessoas</small>}
             {visitors !== undefined && <small>{number(visitors)} visitantes</small>}
           </strong>
           {value != null && <svg viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
@@ -62,23 +68,18 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
                 style={{ '--ring-scale': 1 + ring * .06 } as CSSProperties}/>
             )}
           </svg>}
-          {previous !== undefined && <span className="flow-funnel-percent" aria-label={index===1?'CTR': 'Da etapa anterior'}><small>{index===1?'CTR':'Da anterior'}</small><b>{percent(previous)}</b></span>}
-          {cumulative !== undefined && <span className="flow-funnel-total" aria-label="Dos visitantes"><small>Acumulada</small><b>{percent(cumulative)}</b></span>}
+          {previous !== undefined && <span className="flow-funnel-percent" aria-label={index===1?'CTR': 'Da etapa anterior'}><small>{index===1?'CTR':index >= 6 ? 'Anterior · GA4' : 'Da anterior'}</small><b>{percent(previous)}</b></span>}
+          {cumulative !== undefined && <span className="flow-funnel-total" aria-label="Dos visitantes"><small>{index >= 6 ? 'Acumulada · GA4' : 'Acumulada'}</small><b>{percent(cumulative)}</b></span>}
           <p id={`${id}-help-${index}`} className="flow-funnel-help" hidden={open !== index}>{help}</p>
         </li>;
       })}
     </ol>
-    <p className="flow-funnel-caption">Quem fez upsell já está em <b>Comprou</b>. Os percentuais usam visitantes únicos no percurso do GA4.</p>
-    <section className="funnel-payments" aria-label="Transações do painel">
-      {data.primaryOrders != null ? <div className="funnel-equation">
-        <span>Compras principais<strong>{number(data.primaryOrders)}</strong></span>
-        <b>+</b>
-        <span>Pagamentos de upsell<strong>{number(data.upsells)}</strong></span>
-        <b>=</b>
-        <span>Transações<strong>{number(data.orders)}</strong></span>
-      </div> : <p role="status">Transações do painel <b>{number(data.orders)}</b> · Divisão entre compras e adicionais indisponível.</p>}
-      <p className="flow-funnel-caption">O painel conta todos os pagamentos, incluindo compras repetidas e vendas fora do percurso acima.</p>
-    </section>
+    <p className="flow-funnel-caption">Um cliente pode aparecer nas duas etapas. Somam-se apenas as transações.
+      {' '}As taxas do site seguem os mesmos visitantes no GA4, inclusive em Comprou e Fez Upsell.</p>
+    {failed && <p className="flow-funnel-caption" role="status">Clientes do Pagar.me indisponíveis. <button type="button" onClick={retry}>Tentar novamente</button></p>}
+    {!failed && !payments && <p className="flow-funnel-caption" role="status">Contando clientes do Pagar.me…</p>}
+    {payments && payments.missing > 0 && <p className="flow-funnel-caption" role="status">Pagamentos sem ID de cliente entram apenas nas transações ({number(payments.missing)}).</p>}
+    {mismatch && <p className="flow-funnel-caption" role="status">Os totais do Pagar.me e do painel diferem para este período. O funil mostra a contagem direta do Pagar.me.</p>}
     {sequence.pending && <p className="flow-funnel-caption" role="status">Calculando o percurso no GA4. Um novo período pode levar até alguns minutos. O resultado aparece automaticamente.</p>}
     {!sequence.pending && !sequence.counts && <p className="flow-funnel-caption" role="status">Percurso indisponível neste período. <button type="button" onClick={sequence.retry}>Tentar novamente</button></p>}
     <p className="flow-funnel-caption">O CTR compara cliques e impressões do Google Ads. A taxa acumulada parte dos visitantes de todos os canais.</p>
@@ -90,6 +91,8 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
         <div><span>Eventos de busca</span><strong>{number(data.searches)}</strong></div>
         <div><span>Visualizações da parcial</span><strong>{number(data.partials)}</strong></div>
         <div><span>Checkouts do site</span><strong>{number(data.checkouts)}</strong></div>
+        <div><span>Comprou no percurso do GA4</span><strong>{number(sequence.counts?.[4] ?? null)}</strong></div>
+        <div><span>Fez upsell no percurso do GA4</span><strong>{number(sequence.counts?.[5] ?? null)}</strong></div>
         <div><span>Conversões atribuídas pelo Ads</span><strong>{number(data.conversions)}</strong></div>
       </div>
       <p className="flow-funnel-caption">As buscas e visualizações podem se repetir. A parcial indica a abertura da página. O GA4 pode reconhecer etapas em sessões diferentes. Os pagamentos vêm da mesma fonte e do mesmo período do indicador Transações.</p>
