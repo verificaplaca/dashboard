@@ -30,7 +30,9 @@ export function FunnelChart({ data }: { data: FunnelValues }) {
       {stages.map(({label,value,color},index) => {
         const next = stages[index+1];
         const previous = stages[index-1];
-        const pct = index === 0 ? 'Início' : index === 2 ? 'Todos os canais' : percent(rate(value,previous.value));
+        const ratio = rate(value, previous?.value ?? null);
+        const pct = index === 0 ? 'Início' : index === 2 ? 'Todos os canais'
+          : index === 4 && ratio != null ? `${number(ratio / 100)} por busca` : percent(ratio);
         return <li className="flow-funnel-stage" key={label} tabIndex={0}
           style={{ '--stage-delay': `${index * 55}ms`, '--stage-color': color } as CSSProperties}>
           <span className="flow-funnel-label">{label}</span>

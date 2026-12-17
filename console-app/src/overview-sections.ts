@@ -15,7 +15,7 @@ export function createOverviewSections(root: ShadowRoot, read: () => any, summar
     'Monitoramento': ['Monitoramento operacional', 'Saldo da conta de mídia e custos de bureau. Cada bloco informa sua janela de leitura.'],
     'Estornos': ['Estornos', 'Valores informativos: cancelamentos já tratados na receita não são descontados novamente.'],
     'Saúde': ['Eficiência e metas', 'Uma leitura do custo de aquisição, margem, adicionais e ritmo do orçamento.'],
-    'Funil': ['Funil de conversão', 'Da impressão ao pedido com adicional. As taxas comparam cada etapa com a anterior.'],
+    'Funil': ['Funil de conversão', 'Da impressão ao pedido com adicional. Cada indicador compara volumes de etapas consecutivas quando as fontes permitem.'],
     'Performance Diária': ['Performance diária', 'Resultado e eficiência ao longo do período. Metas e médias mantêm suas referências.'],
     'Performance por Dia': ['O ritmo da semana', 'Médias por dia com dados, de segunda a domingo. O destaque considera o resultado após imposto.'],
   };
