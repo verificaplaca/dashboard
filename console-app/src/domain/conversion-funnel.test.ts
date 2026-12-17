@@ -52,3 +52,17 @@ test('agrega sessões, buscas e parciais somente nas datas selecionadas, sem pre
   assert.equal(multi.orders,1236);
   assert.equal(conversionFunnel([{...day,dateStr:'2026-12-10'}],[],analytics).visits,null);
 });
+
+import { userSteps } from './conversion-funnel';
+test('taxa acumulada usa visitantes e a passagem usa somente o degrau anterior',()=>{
+  const steps=userSteps([144331,116611,112307,7182,6000,1619]);
+  assert.equal(steps[0].cumulative,100);
+  assert.equal(steps[0].previous,null);
+  assert.equal(steps[2].previous?.toFixed(2),'96.31');
+  assert.equal(steps[2].cumulative?.toFixed(2),'77.81');
+  assert.equal(steps[4].cumulative?.toFixed(2),'4.16');
+  assert.equal(steps[5].previous?.toFixed(2),'26.98');
+  assert.equal(userSteps([6,5,4,0,0,0])[4].previous,null);
+  assert.equal(userSteps([6,5,4,0,0,0])[4].cumulative,0);
+  for(const bad of [null,[2,3,1,1,0,0],[1,0]]) assert.ok(userSteps(bad).every(step=>step.value===null));
+});

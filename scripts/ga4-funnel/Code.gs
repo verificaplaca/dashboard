@@ -1,3 +1,43 @@
+function ativarSequencia(){
+  if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='processarFila')) ScriptApp.newTrigger('processarFila').timeBased().everyMinutes(1).create();
+  processarFila();
+}
+function enviar_(payload){
+  const result=UrlFetchApp.fetch('https://ftmgmfdqdqxboiktxcoj.supabase.co/functions/v1/ga4-funnel',{method:'post',headers:{'x-funnel-key':key_()},contentType:'application/json',payload:JSON.stringify(payload),followRedirects:false,muteHttpExceptions:true});
+  if(result.getResponseCode()===204) return;
+  if(result.getResponseCode()!==200) throw Error('Fila HTTP '+result.getResponseCode());
+  return JSON.parse(result.getContentText());
+}
+function processarFila(){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(200))return;
+  try{
+    for(const {start_date,end_date} of enviar_({action:'next'})){
+      try{
+        const table=jornada_(start_date,end_date);
+        if(!table?.rows?.length || table.metadata?.samplingMetadatas?.length || table.metricHeaders[0].name!=='activeUsers')throw Error('Relatório indisponível ou amostrado');
+        const counts=Array(6).fill(0);
+        for(const row of table.rows){
+          const match=row.dimensionValues[0].value.match(/^([1-6]). s([0-5])$/);
+          if(!match || +match[1]!==+match[2]+1)throw Error('Etapa inválida');
+          counts[+match[2]]=Number(row.metricValues[0].value);
+        }
+        enviar_({action:'sequence',start_date,end_date,counts});
+        console.log(start_date+' a '+end_date+' concluído');
+      }catch(err){console.error(start_date+' a '+end_date+' '+err.message);}
+    }
+  }finally{lock.releaseLock();}
+}
+function jornada_(startDate,endDate) {
+  const event=eventName=>({funnelEventFilter:{eventName}});
+  const partial={funnelEventFilter:{eventName:'page_view',funnelParameterFilterExpression:{funnelParameterFilter:{eventParameterName:'page_location',stringFilter:{matchType:'PARTIAL_REGEXP',value:'/consulta-parcial([/?#]|$)'}}}}};
+  const purchase=value=>({funnelEventFilter:{eventName:'purchase',funnelParameterFilterExpression:{funnelParameterFilter:{eventParameterName:'transaction_id',stringFilter:{matchType:'FULL_REGEXP',value}}}}});
+  const steps=[event('session_start'),event('plate_search'),partial,event('begin_checkout'),{andGroup:{expressions:[event('purchase'),{notExpression:purchase('addon_.*')}]}},purchase('addon_.*')].map((filterExpression,i)=>({name:'s'+i,filterExpression}));
+  const response=UrlFetchApp.fetch('https://analyticsdata.googleapis.com/v1alpha/'+property+':runFunnelReport',{method:'post',headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},payload:JSON.stringify({dateRanges:[{startDate,endDate}],funnel:{isOpenFunnel:false,steps}}),contentType:'application/json',muteHttpExceptions:true});
+  const report=JSON.parse(response.getContentText());
+  if(report.error) throw Error(report.error.message.slice(0,300));
+  return report.funnelTable;
+}
 function instalar() {
   atualizar_('2026-01-01');
   if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === 'sincronizar')) {

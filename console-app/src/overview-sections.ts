@@ -15,7 +15,7 @@ export function createOverviewSections(root: ShadowRoot, read: () => any, summar
     'Monitoramento': ['Monitoramento operacional', 'Saldo da conta de mídia e custos de bureau. Cada bloco informa sua janela de leitura.'],
     'Estornos': ['Estornos', 'Valores informativos: cancelamentos já tratados na receita não são descontados novamente.'],
     'Saúde': ['Eficiência e metas', 'Uma leitura do custo de aquisição, margem, adicionais e ritmo do orçamento.'],
-    'Funil': ['Funil de conversão', 'Da impressão ao pedido com adicional. Cada indicador compara volumes de etapas consecutivas quando as fontes permitem.'],
+    'Funil': ['Funil de conversão', 'Cada visitante conta uma vez por etapa, na ordem indicada. A conversão acumulada começa nos visitantes do site.'],
     'Performance Diária': ['Performance diária', 'Resultado e eficiência ao longo do período. Metas e médias mantêm suas referências.'],
     'Performance por Dia': ['O ritmo da semana', 'Médias por dia com dados, de segunda a domingo. O destaque considera o resultado após imposto.'],
   };
@@ -185,7 +185,7 @@ export function createOverviewSections(root: ShadowRoot, read: () => any, summar
     const signature = JSON.stringify(funnelValues);
     if (signature !== funnelSignature) {
       funnelSignature = signature;
-      funnelRoot.render(createElement(FunnelChart, { data: funnelValues }));
+      funnelRoot.render(createElement(FunnelChart, { key: funnelValues.start + '/' + funnelValues.end, data: funnelValues }));
     }
     const badge = root.getElementById('adsBalanceBadge')?.textContent?.trim() || '';
     const critical = /crítico|critico|esgotado/i.test(badge);

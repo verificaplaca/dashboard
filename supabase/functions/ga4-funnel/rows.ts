@@ -28,3 +28,27 @@ export function parseRows(input: unknown, now: Date) {
   }
   return result;
 }
+
+export function parseSequence(input: unknown, now: Date) {
+  if (!input || typeof input !== "object") return null;
+  const { start_date, end_date, counts } = input as Record<string, unknown>;
+  if (
+    ![start_date, end_date].every((date) =>
+      parseRows([{ date, sessions: 0, searches: null, partials: null }], now)
+    ) ||
+    String(start_date) > String(end_date) || !Array.isArray(counts) ||
+    counts.length !== 6 ||
+    !counts.every((n, i) =>
+      Number.isSafeInteger(n) && n >= 0 && n < 2147483648 &&
+      (!i || counts[i - 1] >= n)
+    )
+  ) return null;
+  return {
+    start_date,
+    end_date,
+    counts,
+    synced_at: now.toISOString(),
+    requested_at: null,
+    attempts: 0,
+  };
+}

@@ -349,3 +349,30 @@ footer { padding:36px 0 12px; font-size:10px; color:var(--text-secondary); }
  .flow-funnel-label{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.flow-funnel-stage,.flow-funnel-stage path{transition:none}.flow-funnel-stage svg{animation:none}.flow-funnel-stage:is(:hover,:focus-visible) path{transform:none}}
+
+.flow-funnel-key{display:none}
+.flow-funnel-detail{margin-top:16px;border-top:1px solid var(--border);padding-top:14px;font-size:12px}
+.flow-funnel-detail summary{cursor:pointer;text-align:center;color:var(--text-secondary)}
+.flow-funnel-percent small,.flow-funnel-total small{display:block;font-size:10px;font-weight:400;letter-spacing:0;margin-bottom:4px}
+.flow-funnel-percent b,.flow-funnel-total b{font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+@container(min-width:921px){
+ .flow-funnel-stage{height:300px}
+ .flow-funnel-percent,.flow-funnel-total{position:absolute;left:50%;transform:translateX(-50%);width:90%;text-align:center;padding:5px 0;border-radius:10px}
+ .flow-funnel-percent{top:199px;bottom:auto;background:color-mix(in srgb,var(--stage-color) 18%,transparent);color:var(--text-primary);box-shadow:none}
+ .flow-funnel-total{top:249px;color:var(--text-secondary)}
+ .flow-funnel-total b{color:var(--text-primary)}
+}
+@container(max-width:920px){
+ .flow-funnel-key,.flow-funnel-stage{display:grid;grid-template-columns:minmax(0,1fr) 20% 21% 23%;gap:3px;padding-left:8px;text-align:right}
+ .flow-funnel-key{font-size:11px;color:var(--text-secondary);padding-bottom:8px;border-left:5px solid transparent}
+ .flow-funnel-key span:first-child{text-align:left}
+ .flow-funnel-percent small,.flow-funnel-total small{display:none}
+ .flow-funnel-value,.flow-funnel-total,.flow-funnel-percent{text-align:right;letter-spacing:0;font-variant-numeric:tabular-nums}
+ .flow-funnel-percent{padding:6px 4px;background:color-mix(in srgb,var(--stage-color) 18%,transparent);color:var(--text-primary);border-radius:8px;box-shadow:none}
+ .flow-funnel-total b,.flow-funnel-percent b,.flow-funnel-value{font-size:clamp(11px,3.6cqw,15px)}
+ .flow-funnel-label{overflow-wrap:anywhere}
+}
+@container(max-width:320px){
+ .flow-funnel-key{font-size:10px}
+ .flow-funnel-key,.flow-funnel-stage{padding-left:4px;gap:1px}
+}
